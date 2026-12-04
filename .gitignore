@@ -1,2 +1,6 @@
 /out/
+/data/
+/.idea/
 *.class
+*.db
+*.sqlite
