@@ -34,9 +34,6 @@ public class AuthService {
     }
 
     public Usuario cadastrarUsuario(String nome, String login, String senhaPura) {
-        if (existeUsuarioCadastrado() && !estaAutenticado()) {
-            throw new IllegalStateException("É necessário estar autenticado para cadastrar novos responsáveis.");
-        }
         String senhaHash = gerarHashSenha(senhaPura);
         Usuario usuario = new Usuario(nome, login, senhaHash);
         return usuarioRepository.salvar(usuario);

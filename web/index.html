@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Biblioteca Comunitária</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+    <h1>Biblioteca Comunitária</h1>
+    <nav>
+        <button class="aba ativa" data-aba="acervo">Acervo</button>
+        <button class="aba" data-aba="emprestimos">Empréstimos</button>
+    </nav>
+    <div class="usuario"><span id="nome-usuario"></span> <button id="sair" class="link">Sair</button></div>
+</header>
+
+<main>
+    <p id="aviso" hidden></p>
+
+    <section id="acervo">
+        <form id="form-livro" class="formulario">
+            <label>Título <input name="titulo" required></label>
+            <label>Autor <input name="autor" required></label>
+            <label>Gênero <input name="genero" required></label>
+            <label class="curto">Exemplares <input name="quantidade" type="number" min="1" value="1" required></label>
+            <button>Cadastrar livro</button>
+        </form>
+
+        <div class="barra">
+            <label>Mostrar
+                <select id="filtro">
+                    <option value="TODOS">Todos</option>
+                    <option value="DISPONIVEIS">Disponíveis</option>
+                    <option value="INDISPONIVEIS">Sem exemplares disponíveis</option>
+                    <option value="EMPRESTADOS">Emprestados</option>
+                </select>
+            </label>
+            <label>Ordenar por
+                <select id="ordem">
+                    <option value="TITULO">Título</option>
+                    <option value="AUTOR">Autor</option>
+                    <option value="DISPONIVEIS">Quantidade disponível</option>
+                </select>
+            </label>
+        </div>
+
+        <table>
+            <thead>
+            <tr><th>Título</th><th>Autor</th><th>Gênero</th><th class="num">Exemplares</th>
+                <th class="num">Disponíveis</th><th class="num">Emprestados</th><th>Situação</th></tr>
+            </thead>
+            <tbody id="tabela-livros"></tbody>
+        </table>
+    </section>
+
+    <section id="emprestimos" hidden>
+        <form id="form-emprestimo" class="formulario">
+            <label>Leitor <select name="leitorId" id="leitores" required></select></label>
+            <label>Livro <select name="livroId" id="livros-disponiveis" required></select></label>
+            <label class="curto">Data <input name="dataEmprestimo" type="date" required></label>
+            <label class="curto">Devolver até <input name="dataPrevista" type="date" required></label>
+            <button>Registrar empréstimo</button>
+        </form>
+
+        <table>
+            <thead>
+            <tr><th>Leitor</th><th>Livro</th><th>Exemplar</th><th>Empréstimo</th><th>Prazo</th><th>Situação</th></tr>
+            </thead>
+            <tbody id="tabela-emprestimos"></tbody>
+        </table>
+    </section>
+</main>
+<script src="app.js"></script>
+</body>
+</html>

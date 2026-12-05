@@ -1,23 +1,36 @@
 package biblioteca.controller;
 
 import biblioteca.model.AuthService;
+import biblioteca.model.Emprestimo;
+import biblioteca.model.EmprestimoService;
+import biblioteca.model.FiltroAcervo;
 import biblioteca.model.Leitor;
+import biblioteca.model.Livro;
+import biblioteca.model.LivroService;
+import biblioteca.model.OrdenacaoLivro;
 import biblioteca.model.Usuario;
 import biblioteca.model.repository.LeitorRepository;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
 public class BibliotecaController {
     private final AuthService authService;
     private final LeitorRepository leitorRepository;
+    private final LivroService livroService;
+    private final EmprestimoService emprestimoService;
 
-    public BibliotecaController(AuthService authService, LeitorRepository leitorRepository) {
-        if (authService == null || leitorRepository == null) {
-            throw new IllegalArgumentException("AuthService e LeitorRepository não podem ser nulos.");
+    public BibliotecaController(AuthService authService, LeitorRepository leitorRepository,
+                                LivroService livroService, EmprestimoService emprestimoService) {
+        if (authService == null || leitorRepository == null
+                || livroService == null || emprestimoService == null) {
+            throw new IllegalArgumentException("As dependências do BibliotecaController não podem ser nulas.");
         }
         this.authService = authService;
         this.leitorRepository = leitorRepository;
+        this.livroService = livroService;
+        this.emprestimoService = emprestimoService;
     }
 
     public boolean existeUsuarioCadastrado() {
@@ -101,5 +114,26 @@ public class BibliotecaController {
         if (!leitorRepository.remover(id)) {
             throw new IllegalArgumentException("Leitor não encontrado com o ID informado.");
         }
+    }
+
+    public Livro cadastrarLivro(String titulo, String autor, String genero, int quantidadeExemplares) {
+        authService.exigirAutenticacao();
+        return livroService.cadastrarLivro(titulo, autor, genero, quantidadeExemplares);
+    }
+
+    public List<Livro> consultarAcervo(FiltroAcervo filtro, OrdenacaoLivro ordenacao) {
+        authService.exigirAutenticacao();
+        return livroService.consultarAcervo(filtro, ordenacao);
+    }
+
+    public Emprestimo registrarEmprestimo(int leitorId, int livroId,
+                                          LocalDate dataEmprestimo, LocalDate dataPrevistaDevolucao) {
+        authService.exigirAutenticacao();
+        return emprestimoService.registrarEmprestimo(leitorId, livroId, dataEmprestimo, dataPrevistaDevolucao);
+    }
+
+    public List<Emprestimo> listarEmprestimos() {
+        authService.exigirAutenticacao();
+        return emprestimoService.listarEmprestimos();
     }
 }
