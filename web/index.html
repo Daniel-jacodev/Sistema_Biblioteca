@@ -12,12 +12,17 @@
     <nav>
         <button class="aba ativa" data-aba="acervo">Acervo</button>
         <button class="aba" data-aba="emprestimos">Empréstimos</button>
+        <button class="aba" data-aba="relatorios">Relatórios</button>
     </nav>
     <div class="usuario"><span id="nome-usuario"></span> <button id="sair" class="link">Sair</button></div>
 </header>
 
 <main>
     <p id="aviso" hidden></p>
+    <details id="avisos-vencimento" class="aviso-vencimento" hidden open>
+        <summary><span id="resumo-vencimento" role="status"></span></summary>
+        <ul id="lista-vencimento"></ul>
+    </details>
 
     <section id="acervo">
         <form id="form-livro" class="formulario">
@@ -66,9 +71,36 @@
 
         <table>
             <thead>
-            <tr><th>Leitor</th><th>Livro</th><th>Exemplar</th><th>Empréstimo</th><th>Prazo</th><th>Situação</th></tr>
+            <tr><th>Leitor</th><th>Livro</th><th>Exemplar</th><th>Empréstimo</th><th>Prazo</th><th>Situação</th><th>Devolução</th></tr>
             </thead>
             <tbody id="tabela-emprestimos"></tbody>
+        </table>
+    </section>
+    <section id="relatorios" hidden>
+        <h2>Relatório de circulação</h2>
+        <form class="formulario" action="/api/relatorios/circulacao/pdf" method="get">
+            <label class="curto">Mês do relatório
+                <input type="month" name="mes" id="mes-relatorio" placeholder="AAAA-MM"
+                    pattern="[0-9]{4}-(0[1-9]|1[0-2])" required>
+            </label>
+            <button type="submit">Baixar PDF mensal</button>
+        </form>
+        <dl class="resumo-circulacao">
+            <div>
+                <dt>Empréstimos ativos</dt>
+                <dd id="total-ativos">—</dd>
+            </div>
+            <div>
+                <dt>Empréstimos atrasados</dt>
+                <dd id="total-atrasados">—</dd>
+            </div>
+        </dl>
+        <table>
+            <caption>Empréstimos realizados por mês</caption>
+            <thead>
+            <tr><th scope="col">Mês</th><th scope="col" class="num">Quantidade</th></tr>
+            </thead>
+            <tbody id="tabela-circulacao"></tbody>
         </table>
     </section>
 </main>

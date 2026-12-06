@@ -41,7 +41,7 @@ header {
     color: #fff;
 }
 
-nav { display: flex; gap: 4px; flex: 1; }
+nav { display: flex; flex-wrap: wrap; gap: 4px; flex: 1; }
 
 .aba {
     background: none;
@@ -110,6 +110,25 @@ button.link:hover { text-decoration: underline; }
 
 .barra { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 12px; }
 
+.resumo-circulacao {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin: 0 0 20px;
+}
+
+.resumo-circulacao > div {
+    flex: 1 1 180px;
+    padding: 12px 16px;
+    background: var(--superficie);
+    border: 1px solid var(--borda);
+    border-radius: 8px;
+}
+
+.resumo-circulacao dt { color: var(--suave); }
+.resumo-circulacao dd { margin: 4px 0 0; font-size: 24px; font-weight: 600; }
+#relatorios caption { margin-bottom: 8px; text-align: left; font-weight: 600; }
+
 table {
     width: 100%;
     border-collapse: collapse;
@@ -141,6 +160,20 @@ tbody tr:last-child td { border-bottom: 0; }
 .selo.atrasado { background: var(--erro-fundo); color: var(--erro-texto); }
 
 #aviso { padding: 10px 14px; border-radius: 6px; margin: 0 0 16px; }
+.aviso-vencimento {
+    margin-bottom: 16px;
+    padding: 10px 14px;
+    border: 1px solid #e0c477;
+    border-radius: 6px;
+    background: #fff5d9;
+    color: #664500;
+}
+
+.aviso-vencimento summary { cursor: pointer; font-weight: 600; }
+.aviso-vencimento ul { margin: 8px 0 0; padding-inline-start: 24px; }
+.aviso-vencimento li + li { margin-top: 4px; }
+.aviso-vencimento button { margin-inline-start: 8px; }
+#tabela-emprestimos tr:focus { outline: 2px solid var(--primaria); outline-offset: -2px; }
 .sucesso { background: var(--ok-fundo); color: var(--ok-texto); }
 .erro { background: var(--erro-fundo); color: var(--erro-texto); padding: 8px 10px; border-radius: 6px; margin: 0; }
 

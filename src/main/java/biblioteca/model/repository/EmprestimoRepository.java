@@ -1,5 +1,6 @@
 package biblioteca.model.repository;
 
+import biblioteca.model.AvisoVencimento;
 import biblioteca.model.Emprestimo;
 import biblioteca.model.Exemplar;
 import biblioteca.model.Leitor;
@@ -11,6 +12,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -58,6 +60,69 @@ public class EmprestimoRepository {
             throw new IllegalStateException("Erro ao salvar empréstimo.", e);
         }
         return emprestimo;
+    }
+
+    public boolean registrarDevolucao(int emprestimoId, int leitorId, int exemplarId, LocalDate dataDevolucao) {
+        String emprestimoAtivo = "id = ? AND leitor_id = ? AND exemplar_id = ? AND data_devolucao IS NULL";
+        String atualizar = "UPDATE emprestimos SET data_devolucao = ? WHERE " + emprestimoAtivo
+                + " AND data_emprestimo <= ?";
+        String consultar = "SELECT data_emprestimo FROM emprestimos WHERE " + emprestimoAtivo;
+        try (Connection conn = conexaoSQLite.abrirConexao()) {
+            try (PreparedStatement stmt = conn.prepareStatement(atualizar)) {
+                stmt.setString(1, dataDevolucao.toString());
+                stmt.setInt(2, emprestimoId);
+                stmt.setInt(3, leitorId);
+                stmt.setInt(4, exemplarId);
+                stmt.setString(5, dataDevolucao.toString());
+                if (stmt.executeUpdate() == 1) {
+                    return true;
+                }
+            }
+
+            try (PreparedStatement stmt = conn.prepareStatement(consultar)) {
+                stmt.setInt(1, emprestimoId);
+                stmt.setInt(2, leitorId);
+                stmt.setInt(3, exemplarId);
+                try (ResultSet rs = stmt.executeQuery()) {
+                    if (rs.next() && lerData(rs, "data_emprestimo").isAfter(dataDevolucao)) {
+                        throw new IllegalArgumentException("A devolução não pode ser anterior à data do empréstimo.");
+                    }
+                }
+            }
+            return false;
+        } catch (SQLException e) {
+            throw new IllegalStateException("Erro ao registrar devolução.", e);
+        }
+    }
+
+    public List<AvisoVencimento> listarAvisosVencimento(LocalDate hoje, LocalDate limite) {
+        String sql = """
+                SELECT em.id, l.titulo, r.nome AS leitor, em.data_prevista_devolucao
+                FROM emprestimos em
+                JOIN exemplares e ON e.id = em.exemplar_id
+                JOIN livros l ON l.id = e.livro_id
+                JOIN leitores r ON r.id = em.leitor_id
+                WHERE em.data_devolucao IS NULL AND em.data_emprestimo <= ?
+                    AND em.data_prevista_devolucao BETWEEN ? AND ?
+                ORDER BY em.data_prevista_devolucao, em.id
+                """;
+        List<AvisoVencimento> avisos = new ArrayList<>();
+        try (Connection conn = conexaoSQLite.abrirConexao();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setString(1, hoje.toString());
+            stmt.setString(2, hoje.toString());
+            stmt.setString(3, limite.toString());
+            try (ResultSet rs = stmt.executeQuery()) {
+                while (rs.next()) {
+                    LocalDate prazo = lerData(rs, "data_prevista_devolucao");
+                    avisos.add(new AvisoVencimento(rs.getInt("id"), rs.getString("titulo"), rs.getString("leitor"), prazo,
+                            ChronoUnit.DAYS.between(hoje, prazo)));
+                }
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("Erro ao consultar avisos de vencimento.", e);
+        }
+        return avisos;
     }
 
     public List<Emprestimo> listarTodos() {

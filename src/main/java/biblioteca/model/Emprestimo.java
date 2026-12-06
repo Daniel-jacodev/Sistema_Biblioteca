@@ -36,7 +36,7 @@ public class Emprestimo {
         this.dataPrevistaDevolucao = dataPrevistaDevolucao;
         this.dataDevolucao = dataDevolucao;
     }
-
+    
     public boolean isAtivo() {
         return dataDevolucao == null;
     }

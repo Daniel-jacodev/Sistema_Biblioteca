@@ -1,4 +1,7 @@
 const PRAZO_PADRAO_DIAS = 14;
+const INTERVALO_AVISOS_MS = 60_000;
+let ultimaConsultaAvisos = 0;
+let ultimoConteudoAvisos = "";
 
 async function api(url, dados) {
     const opcoes = dados ? { method: "POST", body: new URLSearchParams(dados) } : {};
@@ -44,6 +47,43 @@ function linhaVazia(colunas, texto) {
     return `<tr><td colspan="${colunas}" class="vazio">${texto}</td></tr>`;
 }
 
+async function atualizarAvisosVencimento() {
+    const consulta = ++ultimaConsultaAvisos;
+    try {
+        const avisos = await api("/api/emprestimos/avisos");
+        if (consulta !== ultimaConsultaAvisos) {
+            return;
+        }
+
+        const painel = document.getElementById("avisos-vencimento");
+        const resumo = document.getElementById("resumo-vencimento");
+        const lista = document.getElementById("lista-vencimento");
+        const titulo = avisos.length === 1 ? "1 empréstimo perto do vencimento"
+            : `${avisos.length} empréstimos perto do vencimento`;
+        painel.hidden = avisos.length === 0;
+        if (resumo.textContent !== titulo) {
+            resumo.textContent = titulo;
+        }
+        const conteudo = avisos.map(aviso => {
+            const prazo = aviso.diasRestantes === 0 ? "Vence hoje"
+                : aviso.diasRestantes === 1 ? "Vence amanhã" : `Vence em ${aviso.diasRestantes} dias`;
+            return `<li><span id="aviso-emprestimo-${aviso.emprestimoId}">
+                    <strong>${escapar(aviso.livro)}</strong> · ${escapar(aviso.leitor)}
+                    · ${prazo} (${formatarData(aviso.prazo)})</span>
+                <button type="button" class="link" data-ver-emprestimo="${aviso.emprestimoId}"
+                    aria-describedby="aviso-emprestimo-${aviso.emprestimoId}">Ver empréstimo</button></li>`;
+        }).join("");
+        if (conteudo !== ultimoConteudoAvisos) {
+            lista.innerHTML = conteudo;
+            ultimoConteudoAvisos = conteudo;
+        }
+    } catch (e) {
+        if (consulta === ultimaConsultaAvisos) {
+            avisar(e.message, "erro");
+        }
+    }
+}
+
 async function carregarLivros() {
     const filtro = document.getElementById("filtro").value;
     const ordem = document.getElementById("ordem").value;
@@ -82,22 +122,45 @@ async function carregarEmprestimos() {
         DEVOLVIDO: '<span class="selo ok">Devolvido</span>'
     };
     document.getElementById("tabela-emprestimos").innerHTML = emprestimos.length === 0
-        ? linhaVazia(6, "Nenhum empréstimo registrado.")
+        ? linhaVazia(7, "Nenhum empréstimo registrado.")
         : emprestimos.map(e => `
-            <tr>
+            <tr id="emprestimo-${e.id}" tabindex="-1">
                 <td>${escapar(e.leitor)}</td>
                 <td>${escapar(e.livro)}</td>
                 <td>${e.exemplar}</td>
                 <td>${formatarData(e.dataEmprestimo)}</td>
                 <td>${formatarData(e.dataPrevista)}</td>
                 <td>${situacoes[e.situacao]}</td>
+                <td>${e.dataDevolucao ? formatarData(e.dataDevolucao) : `
+                    <button type="button" data-emprestimo-id="${e.id}"
+                        data-leitor-id="${e.leitorId}" data-exemplar-id="${e.exemplarId}">Devolver</button>`}</td>
+            </tr>`).join("");
+}
+
+async function carregarRelatorioCirculacao() {
+    const mesRelatorio = document.getElementById("mes-relatorio");
+    mesRelatorio.max = hojeMais(0).slice(0, 7);
+    if (!mesRelatorio.value) {
+        mesRelatorio.value = mesRelatorio.max;
+    }
+
+    const relatorio = await api("/api/relatorios/circulacao");
+    document.getElementById("total-ativos").textContent = relatorio.ativos;
+    document.getElementById("total-atrasados").textContent = relatorio.atrasados;
+    document.getElementById("tabela-circulacao").innerHTML = relatorio.porMes.length === 0
+        ? linhaVazia(2, "Nenhum empréstimo registrado.")
+        : relatorio.porMes.map(({ mes, quantidade }) => `
+            <tr>
+                <td>${mes.slice(-2)}/${mes.slice(0, -3)}</td>
+                <td class="num">${quantidade}</td>
             </tr>`).join("");
 }
 
 function trocarAba(nome) {
+    const carregar = { acervo: carregarLivros, emprestimos: carregarEmprestimos, relatorios: carregarRelatorioCirculacao };
     document.querySelectorAll(".aba").forEach(aba => aba.classList.toggle("ativa", aba.dataset.aba === nome));
     document.querySelectorAll("main section").forEach(secao => secao.hidden = secao.id !== nome);
-    (nome === "acervo" ? carregarLivros() : carregarEmprestimos()).catch(e => avisar(e.message, "erro"));
+    return carregar[nome]().catch(e => avisar(e.message, "erro"));
 }
 
 function prepararDatas() {
@@ -107,6 +170,13 @@ function prepararDatas() {
 }
 
 document.querySelectorAll(".aba").forEach(aba => aba.addEventListener("click", () => trocarAba(aba.dataset.aba)));
+document.getElementById("lista-vencimento").addEventListener("click", async evento => {
+    const botao = evento.target.closest("button[data-ver-emprestimo]");
+    if (botao) {
+        await trocarAba("emprestimos");
+        document.getElementById(`emprestimo-${botao.dataset.verEmprestimo}`)?.focus();
+    }
+});
 document.getElementById("filtro").addEventListener("change", carregarLivros);
 document.getElementById("ordem").addEventListener("change", carregarLivros);
 
@@ -130,6 +200,7 @@ document.getElementById("form-emprestimo").addEventListener("submit", async even
         avisar(`Exemplar ${emprestimo.exemplar} emprestado para ${emprestimo.leitor}.`, "sucesso");
         prepararDatas();
         carregarEmprestimos();
+        atualizarAvisosVencimento();
     } catch (e) {
         avisar(e.message, "erro");
     }
@@ -140,6 +211,28 @@ document.getElementById("sair").addEventListener("click", async () => {
     location.href = "/login.html";
 });
 
+document.getElementById("tabela-emprestimos").addEventListener("click", async evento => {
+    const botao = evento.target.closest("button[data-emprestimo-id]");
+    if (!botao) {
+        return;
+    }
+
+    const { emprestimoId, leitorId, exemplarId } = botao.dataset;
+    botao.disabled = true;
+    try {
+        await api("/api/devolucoes", { emprestimoId, leitorId, exemplarId });
+    } catch (e) {
+        botao.disabled = false;
+        avisar(e.message, "erro");
+        return;
+    }
+
+    avisar("Devolução registrada.", "sucesso");
+    atualizarAvisosVencimento();
+    Promise.all([carregarEmprestimos(), carregarLivros()]).catch(() =>
+        avisar("Devolução registrada. Atualize a página para ver os dados.", "sucesso"));
+});
+
 api("/api/sessao").then(sessao => {
     if (!sessao.logado) {
         location.href = "/login.html";
@@ -148,4 +241,12 @@ api("/api/sessao").then(sessao => {
     document.getElementById("nome-usuario").textContent = sessao.nome;
     prepararDatas();
     trocarAba("acervo");
+    atualizarAvisosVencimento();
+    const consultarSeVisivel = () => {
+        if (!document.hidden) {
+            atualizarAvisosVencimento();
+        }
+    };
+    setInterval(consultarSeVisivel, INTERVALO_AVISOS_MS);
+    document.addEventListener("visibilitychange", consultarSeVisivel);
 });

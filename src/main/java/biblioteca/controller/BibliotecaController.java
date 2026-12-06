@@ -1,6 +1,7 @@
 package biblioteca.controller;
 
 import biblioteca.model.AuthService;
+import biblioteca.model.AvisoVencimento;
 import biblioteca.model.Emprestimo;
 import biblioteca.model.EmprestimoService;
 import biblioteca.model.FiltroAcervo;
@@ -8,10 +9,12 @@ import biblioteca.model.Leitor;
 import biblioteca.model.Livro;
 import biblioteca.model.LivroService;
 import biblioteca.model.OrdenacaoLivro;
+import biblioteca.model.RelatorioCirculacao;
 import biblioteca.model.Usuario;
 import biblioteca.model.repository.LeitorRepository;
 
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.List;
 import java.util.Optional;
 
@@ -135,5 +138,25 @@ public class BibliotecaController {
     public List<Emprestimo> listarEmprestimos() {
         authService.exigirAutenticacao();
         return emprestimoService.listarEmprestimos();
+    }
+
+    public List<AvisoVencimento> listarAvisosVencimento() {
+        authService.exigirAutenticacao();
+        return emprestimoService.listarAvisosVencimento(LocalDate.now());
+    }
+
+    public boolean registrarDevolucao(int emprestimoId, int leitorId, int exemplarId) {
+        authService.exigirAutenticacao();
+        return emprestimoService.registrarDevolucao(emprestimoId, leitorId, exemplarId);
+    }
+
+    public RelatorioCirculacao gerarRelatorioCirculacao() {
+        authService.exigirAutenticacao();
+        return emprestimoService.gerarRelatorioCirculacao(LocalDate.now());
+    }
+
+    public RelatorioCirculacao.Mensal gerarRelatorioMensal(YearMonth mes) {
+        authService.exigirAutenticacao();
+        return emprestimoService.gerarRelatorioMensal(mes, LocalDate.now());
     }
 }

@@ -1,11 +1,13 @@
 package biblioteca.view;
 
 import biblioteca.controller.BibliotecaController;
+import biblioteca.model.AvisoVencimento;
 import biblioteca.model.Emprestimo;
 import biblioteca.model.FiltroAcervo;
 import biblioteca.model.Leitor;
 import biblioteca.model.Livro;
 import biblioteca.model.OrdenacaoLivro;
+import biblioteca.model.RelatorioCirculacao;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 
@@ -17,6 +19,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
+import java.time.YearMonth;
+import java.time.format.DateTimeParseException;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -97,11 +101,34 @@ public class BibliotecaView {
                     controller.listarLeitores().stream().filter(Leitor::isAtivo).toList(), this::leitorJson));
             case "GET /api/emprestimos" -> responder(troca, 200,
                     lista(controller.listarEmprestimos(), this::emprestimoJson));
+            case "GET /api/emprestimos/avisos" -> {
+                troca.getResponseHeaders().set("Cache-Control", "no-store");
+                responder(troca, 200, lista(controller.listarAvisosVencimento(), this::avisoVencimentoJson));
+            }
+            case "GET /api/relatorios/circulacao" -> responder(troca, 200,
+                    relatorioJson(controller.gerarRelatorioCirculacao()));
+            case "GET /api/relatorios/circulacao/pdf" -> {
+                RelatorioCirculacao.Mensal relatorio = controller.gerarRelatorioMensal(mes(dados.get("mes")));
+                troca.getResponseHeaders().set("Content-Disposition",
+                        "attachment; filename=\"relatorio-circulacao-" + relatorio.mes() + ".pdf\"");
+                enviar(troca, 200, "application/pdf", RelatorioCirculacaoPdf.gerar(relatorio));
+            }
             case "POST /api/emprestimos" -> responder(troca, 201, emprestimoJson(controller.registrarEmprestimo(
                     inteiro(dados.get("leitorId"), "Selecione um leitor."),
                     inteiro(dados.get("livroId"), "Selecione um livro."),
                     data(dados.get("dataEmprestimo")),
                     data(dados.get("dataPrevista")))));
+            case "POST /api/devolucoes" -> {
+                boolean registrado = controller.registrarDevolucao(
+                        inteiro(dados.get("emprestimoId"), "Empréstimo inválido."),
+                        inteiro(dados.get("leitorId"), "Leitor inválido."),
+                        inteiro(dados.get("exemplarId"), "Exemplar inválido."));
+                if (registrado) {
+                    responder(troca, 200, "{}");
+                } else {
+                    erro(troca, 404, "Nenhum empréstimo ativo corresponde ao leitor e ao exemplar informados.");
+                }
+            }
             default -> erro(troca, 404, "Rota não encontrada.");
         }
     }
@@ -144,13 +171,30 @@ public class BibliotecaView {
     private String emprestimoJson(Emprestimo e) {
         String situacao = !e.isAtivo() ? "DEVOLVIDO" : e.isAtrasado(LocalDate.now()) ? "ATRASADO" : "ABERTO";
         return "{\"id\":" + e.getId()
+                + ",\"leitorId\":" + e.getLeitor().getId()
                 + ",\"leitor\":" + texto(e.getLeitor().getNome())
                 + ",\"livro\":" + texto(e.getLivro().getTitulo())
+                + ",\"exemplarId\":" + e.getExemplar().getId()
                 + ",\"exemplar\":" + texto(e.getExemplar().getCodigo())
                 + ",\"dataEmprestimo\":" + texto(e.getDataEmprestimo().toString())
                 + ",\"dataPrevista\":" + texto(e.getDataPrevistaDevolucao().toString())
                 + ",\"dataDevolucao\":" + (e.getDataDevolucao() == null ? "null" : texto(e.getDataDevolucao().toString()))
                 + ",\"situacao\":" + texto(situacao) + "}";
+    }
+
+    private String avisoVencimentoJson(AvisoVencimento aviso) {
+        return "{\"emprestimoId\":" + aviso.emprestimoId()
+                + ",\"livro\":" + texto(aviso.livro())
+                + ",\"leitor\":" + texto(aviso.leitor())
+                + ",\"prazo\":" + texto(aviso.prazo().toString())
+                + ",\"diasRestantes\":" + aviso.diasRestantes() + "}";
+    }
+
+    private String relatorioJson(RelatorioCirculacao relatorio) {
+        return "{\"ativos\":" + relatorio.ativos()
+                + ",\"atrasados\":" + relatorio.atrasados()
+                + ",\"porMes\":" + lista(relatorio.porMes(), mes ->
+                    "{\"mes\":" + texto(mes.mes().toString()) + ",\"quantidade\":" + mes.quantidade() + "}") + "}";
     }
 
     private static <T> String lista(List<T> itens, Function<T, String> conversor) {
@@ -190,6 +234,14 @@ public class BibliotecaView {
             return Integer.parseInt(valor.trim());
         } catch (NumberFormatException | NullPointerException e) {
             throw new IllegalArgumentException(mensagemErro);
+        }
+    }
+
+    private static YearMonth mes(String valor) {
+        try {
+            return YearMonth.parse(valor == null ? "" : valor);
+        } catch (DateTimeParseException e) {
+            throw new IllegalArgumentException("Informe um mês válido no formato AAAA-MM.");
         }
     }
 

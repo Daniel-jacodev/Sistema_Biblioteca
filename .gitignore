@@ -4,3 +4,5 @@
 *.class
 *.db
 *.sqlite
+/scripts/compilar.sh
+/scripts/rodar.sh

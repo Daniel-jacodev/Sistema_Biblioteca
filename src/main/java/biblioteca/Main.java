@@ -13,9 +13,13 @@ import biblioteca.model.repository.UsuarioRepository;
 import biblioteca.view.BibliotecaView;
 
 public class Main {
-    private static final int PORTA = 8080;
+    private static final int PORTA_PADRAO = 8080;
 
     public static void main(String[] args) throws Exception {
+        int porta = args.length == 0 ? PORTA_PADRAO : Integer.parseInt(args[0]);
+        if (porta < 1 || porta > 65535) {
+            throw new IllegalArgumentException("A porta deve estar entre 1 e 65535.");
+        }
         ConexaoSQLite conexao = new ConexaoSQLite();
 
         UsuarioRepository usuarioRepository = new UsuarioRepository(conexao);
@@ -35,6 +39,6 @@ public class Main {
         BibliotecaController controller =
                 new BibliotecaController(authService, leitorRepository, livroService, emprestimoService);
 
-        new BibliotecaView(controller, PORTA).iniciar();
+        new BibliotecaView(controller, porta).iniciar();
     }
 }
